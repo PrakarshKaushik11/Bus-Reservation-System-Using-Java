@@ -24,11 +24,13 @@ if not exist "%JAVAFX%\javafx-graphics\17.0.2\javafx-graphics-17.0.2-win.jar" go
 if not exist "%JAVAFX%\javafx-fxml\17.0.2\javafx-fxml-17.0.2-win.jar" goto missing_dependencies
 
 if not exist "%TARGET%" mkdir "%TARGET%"
-dir /s /b "%BASE_DIR%src\main\java\*.java" > "%BASE_DIR%target\sources.txt"
+set "SOURCES=%TARGET%\sources.txt"
+type nul > "%SOURCES%"
+for /r "%BASE_DIR%src\main\java" %%F in (*.java) do call :append_source "%%~fF"
 
 set "MODULE_PATH=%JAVAFX%\javafx-controls\17.0.2\javafx-controls-17.0.2.jar;%JAVAFX%\javafx-base\17.0.2\javafx-base-17.0.2.jar;%JAVAFX%\javafx-graphics\17.0.2\javafx-graphics-17.0.2.jar;%JAVAFX%\javafx-fxml\17.0.2\javafx-fxml-17.0.2.jar;%JAVAFX%\javafx-controls\17.0.2\javafx-controls-17.0.2-win.jar;%JAVAFX%\javafx-base\17.0.2\javafx-base-17.0.2-win.jar;%JAVAFX%\javafx-graphics\17.0.2\javafx-graphics-17.0.2-win.jar;%JAVAFX%\javafx-fxml\17.0.2\javafx-fxml-17.0.2-win.jar"
 
-javac --release 17 --module-path "%MODULE_PATH%" --add-modules javafx.controls,javafx.fxml -cp "%MYSQL_JAR%" -d "%TARGET%" @"%BASE_DIR%target\sources.txt"
+javac --release 17 --module-path "%MODULE_PATH%" --add-modules javafx.controls,javafx.fxml -cp "%MYSQL_JAR%" -d "%TARGET%" @"%SOURCES%"
 if errorlevel 1 goto build_failed
 
 xcopy "%BASE_DIR%src\main\resources\*" "%TARGET%\" /E /I /Y >nul
@@ -61,6 +63,12 @@ goto failed
 :run_failed
 echo Application failed to start. Check the error above and database settings in README.md.
 goto failed
+
+:append_source
+set "SOURCE=%~1"
+set "SOURCE=%SOURCE:\=/%"
+>>"%SOURCES%" echo "%SOURCE%"
+exit /b
 
 :failed
 pause
