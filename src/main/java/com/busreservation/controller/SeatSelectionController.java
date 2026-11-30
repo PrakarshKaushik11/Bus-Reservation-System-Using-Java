@@ -295,20 +295,15 @@ public class SeatSelectionController {
 
         // Determine column layout by analyzing seat types in first row
         List<Seat> firstRowSeats = new ArrayList<>(seatsByRow.get(sortedRows.get(0)));
-        firstRowSeats.sort(Comparator.comparing(Seat::getSeatNumber));
+        firstRowSeats.sort(Comparator.comparingInt(SeatSelectionController::getSeatPosition));
 
         final int leftCount;
         final int rightCount;
         {
             int lc = 0, rc = 0;
             for (Seat s : firstRowSeats) {
-                String num = s.getSeatNumber();
-                String suffix = num.substring(num.length() - 1);
-                try {
-                    int col = Integer.parseInt(suffix);
-                    if (col <= 2) lc++;
-                    else rc++;
-                } catch (NumberFormatException ignored) {}
+                if (getSeatPosition(s) <= 2) lc++;
+                else rc++;
             }
             leftCount = lc;
             rightCount = rc;
@@ -326,11 +321,11 @@ public class SeatSelectionController {
         // Add column headers based on seat types
         final int finalLeftCount = leftCount;
         List<SeatType> leftTypes = firstRowSeats.stream()
-                .filter(s -> Integer.parseInt(s.getSeatNumber().substring(s.getSeatNumber().length() - 1)) <= finalLeftCount)
+                .filter(s -> getSeatPosition(s) <= finalLeftCount)
                 .map(Seat::getSeatType)
                 .collect(Collectors.toList());
         List<SeatType> rightTypes = firstRowSeats.stream()
-                .filter(s -> Integer.parseInt(s.getSeatNumber().substring(s.getSeatNumber().length() - 1)) > finalLeftCount)
+                .filter(s -> getSeatPosition(s) > finalLeftCount)
                 .map(Seat::getSeatType)
                 .collect(Collectors.toList());
 
@@ -348,7 +343,7 @@ public class SeatSelectionController {
         int rowIndex = 1;
         for (String rowPrefix : sortedRows) {
             List<Seat> rowSeats = seatsByRow.get(rowPrefix);
-            rowSeats.sort(Comparator.comparing(Seat::getSeatNumber));
+            rowSeats.sort(Comparator.comparingInt(SeatSelectionController::getSeatPosition));
 
             int colIndex = 0;
             for (Seat seat : rowSeats) {
@@ -364,6 +359,11 @@ public class SeatSelectionController {
         }
 
         return grid;
+    }
+
+    private static int getSeatPosition(Seat seat) {
+        String digits = seat.getSeatNumber().replaceAll("\\D+", "");
+        return digits.isEmpty() ? Integer.MAX_VALUE : Integer.parseInt(digits);
     }
 
     private static Button createSeatButton(Seat seat, boolean isBooked, Stage stage, GridPane grid) {
