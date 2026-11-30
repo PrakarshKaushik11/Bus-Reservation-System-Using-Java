@@ -293,50 +293,27 @@ public class SeatSelectionController {
                 })
                 .collect(Collectors.toList());
 
-        // Determine column layout by analyzing seat types in first row
+        // Use the first row as the layout template; seats are displayed in pairs.
         List<Seat> firstRowSeats = new ArrayList<>(seatsByRow.get(sortedRows.get(0)));
         firstRowSeats.sort(Comparator.comparingInt(SeatSelectionController::getSeatPosition));
 
-        final int leftCount;
-        final int rightCount;
-        {
-            int lc = 0, rc = 0;
-            for (Seat s : firstRowSeats) {
-                if (getSeatPosition(s) <= 2) lc++;
-                else rc++;
-            }
-            leftCount = lc;
-            rightCount = rc;
-        }
-
-        int totalCols = leftCount + 1 + rightCount;
+        int maxSeatsInRow = seatsByRow.values().stream()
+                .mapToInt(List::size)
+                .max()
+                .orElse(0);
+        int totalCols = maxSeatsInRow + Math.max(0, (maxSeatsInRow - 1) / 2);
         for (int i = 0; i < totalCols; i++) {
-            if (i == leftCount) {
-                grid.getColumnConstraints().add(new javafx.scene.layout.ColumnConstraints(40));
+            if (i % 3 == 2) {
+                grid.getColumnConstraints().add(new javafx.scene.layout.ColumnConstraints(22));
             } else {
-                grid.getColumnConstraints().add(new javafx.scene.layout.ColumnConstraints(65));
+                grid.getColumnConstraints().add(new javafx.scene.layout.ColumnConstraints(62));
             }
         }
 
-        // Add column headers based on seat types
-        final int finalLeftCount = leftCount;
-        List<SeatType> leftTypes = firstRowSeats.stream()
-                .filter(s -> getSeatPosition(s) <= finalLeftCount)
-                .map(Seat::getSeatType)
-                .collect(Collectors.toList());
-        List<SeatType> rightTypes = firstRowSeats.stream()
-                .filter(s -> getSeatPosition(s) > finalLeftCount)
-                .map(Seat::getSeatType)
-                .collect(Collectors.toList());
-
-        for (int i = 0; i < leftCount; i++) {
-            grid.add(createColumnHeader(leftTypes.get(i).getValue()), i, 0);
-        }
-        Label aisle = new Label("");
-        aisle.setPrefWidth(40);
-        grid.add(aisle, leftCount, 0);
-        for (int i = 0; i < rightCount; i++) {
-            grid.add(createColumnHeader(rightTypes.get(i).getValue()), leftCount + 1 + i, 0);
+        for (int i = 0; i < firstRowSeats.size(); i++) {
+            SeatType seatType = firstRowSeats.get(i).getSeatType();
+            String header = seatType != null ? seatType.getValue() : "Seat";
+            grid.add(createColumnHeader(header), getSeatGridColumn(i), 0);
         }
 
         // Add seat buttons row by row
@@ -345,15 +322,11 @@ public class SeatSelectionController {
             List<Seat> rowSeats = seatsByRow.get(rowPrefix);
             rowSeats.sort(Comparator.comparingInt(SeatSelectionController::getSeatPosition));
 
-            int colIndex = 0;
-            for (Seat seat : rowSeats) {
-                if (colIndex == leftCount) {
-                    colIndex++; // Skip aisle column
-                }
+            for (int i = 0; i < rowSeats.size(); i++) {
+                Seat seat = rowSeats.get(i);
                 boolean isBooked = bookedSeatIds.contains(seat.getId());
                 Button seatBtn = createSeatButton(seat, isBooked, stage, grid);
-                grid.add(seatBtn, colIndex, rowIndex);
-                colIndex++;
+                grid.add(seatBtn, getSeatGridColumn(i), rowIndex);
             }
             rowIndex++;
         }
@@ -364,6 +337,10 @@ public class SeatSelectionController {
     private static int getSeatPosition(Seat seat) {
         String digits = seat.getSeatNumber().replaceAll("\\D+", "");
         return digits.isEmpty() ? Integer.MAX_VALUE : Integer.parseInt(digits);
+    }
+
+    private static int getSeatGridColumn(int seatIndex) {
+        return seatIndex + seatIndex / 2;
     }
 
     private static Button createSeatButton(Seat seat, boolean isBooked, Stage stage, GridPane grid) {

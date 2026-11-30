@@ -345,12 +345,12 @@
 }
 
 .seat-button {
-    -fx-min-width: 40;
-    -fx-min-height: 40;
-    -fx-max-width: 40;
-    -fx-max-height: 40;
+    -fx-min-width: 58;
+    -fx-min-height: 44;
+    -fx-max-width: 58;
+    -fx-max-height: 44;
     -fx-background-radius: 6;
-    -fx-font-size: 11px;
+    -fx-font-size: 10px;
     -fx-font-weight: bold;
     -fx-cursor: hand;
 }
