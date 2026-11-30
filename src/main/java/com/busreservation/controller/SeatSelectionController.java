@@ -13,8 +13,6 @@ import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
-import javafx.scene.control.Tab;
-import javafx.scene.control.TabPane;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
@@ -27,9 +25,7 @@ import java.math.BigDecimal;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -93,32 +89,13 @@ public class SeatSelectionController {
         boolean isDoubleDecker = bus != null && (bus.getBusType() == BusType.DOUBLE_DECKER || bus.getBusType() == BusType.DOUBLE_DECKER_AC);
 
         if (isDoubleDecker) {
-            TabPane tabPane = new TabPane();
-            tabPane.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
-
-            Tab lowerTab = new Tab("Lower Deck");
-            VBox lowerContent = new VBox();
-            lowerContent.setAlignment(Pos.CENTER);
-            lowerContent.setSpacing(8);
-            GridPane lowerGrid = buildDeckGrid(stage, schedule, "LOWER");
-            Label lowerTitle = new Label("Lower Deck");
-            lowerTitle.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #374151;");
-            lowerContent.getChildren().addAll(lowerTitle, lowerGrid);
-            lowerTab.setContent(lowerContent);
-
-            Tab upperTab = new Tab("Upper Deck");
-            VBox upperContent = new VBox();
-            upperContent.setAlignment(Pos.CENTER);
-            upperContent.setSpacing(8);
-            GridPane upperGrid = buildDeckGrid(stage, schedule, "UPPER");
-            Label upperTitle = new Label("Upper Deck");
-            upperTitle.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #374151;");
-            upperContent.getChildren().addAll(upperTitle, upperGrid);
-            upperTab.setContent(upperContent);
-
-            tabPane.getTabs().addAll(lowerTab, upperTab);
-
-            seatContainer.getChildren().addAll(driverLabel, tabPane);
+            HBox deckPanels = new HBox(18);
+            deckPanels.setAlignment(Pos.TOP_CENTER);
+            deckPanels.getChildren().addAll(
+                    buildDeckPanel(stage, schedule, "LOWER", "Lower deck"),
+                    buildDeckPanel(stage, schedule, "UPPER", "Upper deck")
+            );
+            seatContainer.getChildren().addAll(driverLabel, deckPanels);
         } else {
             GridPane seatGrid = buildNormalBusGrid(stage, schedule);
             seatContainer.getChildren().addAll(driverLabel, seatGrid);
@@ -239,11 +216,26 @@ public class SeatSelectionController {
         return grid;
     }
 
+    private static VBox buildDeckPanel(Stage stage, Schedule schedule, String deck, String title) {
+        VBox panel = new VBox(12);
+        panel.setAlignment(Pos.TOP_CENTER);
+        panel.setPadding(new Insets(16, 12, 16, 12));
+        panel.setStyle("-fx-background-color: #ffffff; -fx-background-radius: 14; "
+                + "-fx-border-color: #e5e7eb; -fx-border-radius: 14;");
+        panel.setMinWidth(250);
+        panel.setMaxWidth(300);
+
+        Label deckTitle = new Label(title);
+        deckTitle.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #1a2332;");
+        panel.getChildren().addAll(deckTitle, buildDeckGrid(stage, schedule, deck));
+        return panel;
+    }
+
     private static GridPane buildDeckGrid(Stage stage, Schedule schedule, String deck) {
         GridPane grid = new GridPane();
         grid.getStyleClass().add("seat-grid");
-        grid.setHgap(6);
-        grid.setVgap(6);
+        grid.setHgap(10);
+        grid.setVgap(10);
         grid.setAlignment(Pos.CENTER);
 
         List<Seat> deckSeats = new ArrayList<>();
@@ -264,71 +256,35 @@ public class SeatSelectionController {
             return grid;
         }
 
-        Set<Long> bookedSeatIds = bookedSeats.stream()
-                .map(Seat::getId)
-                .collect(Collectors.toSet());
-
         if (deckSeats.isEmpty()) {
-            Label noSeats = new Label("No seats available on " + deck + " deck.");
+            Label noSeats = new Label("No seats available on this deck.");
             noSeats.getStyleClass().add("stat-label");
-            grid.add(noSeats, 0, 1);
+            grid.add(noSeats, 0, 0);
             return grid;
         }
 
-        // Group seats by row prefix (e.g., "A", "B", "L", "U", "M", etc.)
-        Map<String, List<Seat>> seatsByRow = new HashMap<>();
-        for (Seat seat : deckSeats) {
-            String seatNum = seat.getSeatNumber();
-            String rowPrefix = seatNum.replaceAll("\\d+", "");
-            seatsByRow.computeIfAbsent(rowPrefix, k -> new ArrayList<>()).add(seat);
-        }
+        Set<Long> bookedSeatIds = bookedSeats.stream()
+                .map(Seat::getId)
+                .collect(Collectors.toSet());
+        deckSeats.sort(Comparator
+                .comparing(SeatSelectionController::getSeatRow)
+                .thenComparingInt(SeatSelectionController::getSeatPosition));
 
-        // Sort row prefixes (A, B, C... then L, M, N... then U, V, W...)
-        List<String> sortedRows = seatsByRow.keySet().stream()
-                .sorted((r1, r2) -> {
-                    // Numeric comparison for first char
-                    char c1 = r1.charAt(0);
-                    char c2 = r2.charAt(0);
-                    return Character.compare(c1, c2);
-                })
-                .collect(Collectors.toList());
+        final int columns = 3;
+        BigDecimal fare = schedule.getFare() != null ? schedule.getFare() : BigDecimal.ZERO;
+        for (int i = 0; i < deckSeats.size(); i++) {
+            Seat seat = deckSeats.get(i);
+            boolean isBooked = bookedSeatIds.contains(seat.getId());
 
-        // Use the first row as the layout template; seats are displayed in pairs.
-        List<Seat> firstRowSeats = new ArrayList<>(seatsByRow.get(sortedRows.get(0)));
-        firstRowSeats.sort(Comparator.comparingInt(SeatSelectionController::getSeatPosition));
-
-        int maxSeatsInRow = seatsByRow.values().stream()
-                .mapToInt(List::size)
-                .max()
-                .orElse(0);
-        int totalCols = maxSeatsInRow + Math.max(0, (maxSeatsInRow - 1) / 2);
-        for (int i = 0; i < totalCols; i++) {
-            if (i % 3 == 2) {
-                grid.getColumnConstraints().add(new javafx.scene.layout.ColumnConstraints(22));
-            } else {
-                grid.getColumnConstraints().add(new javafx.scene.layout.ColumnConstraints(62));
-            }
-        }
-
-        for (int i = 0; i < firstRowSeats.size(); i++) {
-            SeatType seatType = firstRowSeats.get(i).getSeatType();
-            String header = seatType != null ? seatType.getValue() : "Seat";
-            grid.add(createColumnHeader(header), getSeatGridColumn(i), 0);
-        }
-
-        // Add seat buttons row by row
-        int rowIndex = 1;
-        for (String rowPrefix : sortedRows) {
-            List<Seat> rowSeats = seatsByRow.get(rowPrefix);
-            rowSeats.sort(Comparator.comparingInt(SeatSelectionController::getSeatPosition));
-
-            for (int i = 0; i < rowSeats.size(); i++) {
-                Seat seat = rowSeats.get(i);
-                boolean isBooked = bookedSeatIds.contains(seat.getId());
-                Button seatBtn = createSeatButton(seat, isBooked, stage, grid);
-                grid.add(seatBtn, getSeatGridColumn(i), rowIndex);
-            }
-            rowIndex++;
+            VBox seatTile = new VBox(3);
+            seatTile.setAlignment(Pos.CENTER);
+            Button seatButton = createSeatButton(seat, isBooked, stage, grid);
+            Label seatPrice = new Label(isBooked ? "Sold" : "\u20B9" + fare.toPlainString());
+            seatPrice.setStyle(isBooked
+                    ? "-fx-font-size: 10px; -fx-text-fill: #9ca3af;"
+                    : "-fx-font-size: 10px; -fx-text-fill: #6b7280;");
+            seatTile.getChildren().addAll(seatButton, seatPrice);
+            grid.add(seatTile, i % columns, i / columns);
         }
 
         return grid;
@@ -339,13 +295,16 @@ public class SeatSelectionController {
         return digits.isEmpty() ? Integer.MAX_VALUE : Integer.parseInt(digits);
     }
 
-    private static int getSeatGridColumn(int seatIndex) {
-        return seatIndex + seatIndex / 2;
+    private static String getSeatRow(Seat seat) {
+        return seat.getSeatNumber().replaceAll("\\d+", "");
     }
 
     private static Button createSeatButton(Seat seat, boolean isBooked, Stage stage, GridPane grid) {
         Button seatBtn = new Button(seat.getSeatNumber());
         seatBtn.getStyleClass().add("seat-button");
+        if (seat.getSeatType() != null) {
+            seatBtn.getStyleClass().add("seat-" + seat.getSeatType().name().toLowerCase());
+        }
 
         if (isBooked) {
             seatBtn.getStyleClass().add("seat-booked");
