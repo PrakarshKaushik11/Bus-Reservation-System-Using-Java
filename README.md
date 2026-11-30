@@ -65,6 +65,8 @@ mvn clean javafx:run
 
 The JavaFX Maven plugin and application entry point (`com.busreservation.Main`) are configured in `pom.xml`. Maven resolves the JavaFX and MySQL dependencies for your platform.
 
+On Windows, you can also run `run.bat`. It uses Maven when available; if Maven is not installed, it can compile and launch using JavaFX and MySQL dependencies already cached in your local Maven repository. If those dependencies are not cached, install Maven and run the command above once to download them.
+
 To compile without launching:
 
 ```bash
